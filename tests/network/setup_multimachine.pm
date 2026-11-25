@@ -32,6 +32,8 @@ sub run {
     assert_script_run('echo "10.0.2.101 server master" >> /etc/hosts');
     assert_script_run('echo "10.0.2.102 client minion" >> /etc/hosts');
 
+    assert_script_run('cat /etc/resolv.conf');
+
     # Configure static network, disable firewall
     disable_and_stop_service($self->firewall) if check_unit_file($self->firewall);
     disable_and_stop_service('apparmor', ignore_failure => 1);
@@ -46,6 +48,8 @@ sub run {
     # This is needed only when the new SSH config directory exists
     # See: poo#93850
     permit_root_ssh();
+
+    assert_script_run('cat /etc/resolv.conf');
 
     barrier_wait 'MM_SETUP_DONE';
     ping_size_check('server') unless $is_server;

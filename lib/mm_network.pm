@@ -7,7 +7,7 @@ use base 'Exporter';
 use Exporter;
 
 use testapi;
-use version_utils 'is_opensuse';
+use version_utils qw(is_opensuse is_sle);
 use Utils::Architectures 'is_aarch64';
 use Utils::Systemd qw(systemctl);
 use utils qw(script_retry);
