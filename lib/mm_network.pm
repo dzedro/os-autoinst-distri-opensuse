@@ -7,7 +7,7 @@ use base 'Exporter';
 use Exporter;
 
 use testapi;
-use version_utils 'is_opensuse';
+use version_utils qw(is_opensuse is_sle);
 use Utils::Architectures 'is_aarch64';
 use Utils::Systemd qw(systemctl);
 use utils qw(script_retry script_output_retry);
@@ -85,7 +85,7 @@ sub configure_static_ip {
 
         record_info('set_ip', "Device: $device\n NM ID: $nm_id\nIP: $ip\nMTU: $mtu");
 
-        assert_script_run "nmcli connection modify '$nm_id' ifname '$device' ip4 $ip ipv4.method manual 802-3-ethernet.mtu $mtu";
+        assert_script_run "nmcli connection modify '$nm_id' ifname '$device' ip4 $ip ipv4.method manual 802-3-ethernet.mtu $mtu connection.autoconnect yes";
     } else {
         # Get MAC address
         my $net_conf = parse_network_configuration();
@@ -253,9 +253,18 @@ sub restart_networking {
     my $gw = $args{gw} // '10.0.2.2';
 
     if ($is_nm) {
+        if (is_sle('16+')) {
+            # Harden glibc resolver against UDP conntrack races/drops over MM GRE tunnels
+            my $conn = script_output("nmcli -t -f NAME c show | grep -v '^lo\$' | head -n1", proceed_on_failure => 1);
+            if ($conn) {
+                script_run("nmcli connection modify '$conn' ipv4.dns-options 'single-request-reopen,timeout:2,attempts:5'");
+            }
+        }
+
         assert_script_run 'nmcli networking off';
         assert_script_run 'nmcli networking on';
-        script_retry("journalctl --lines 10 -u NetworkManager | grep -E 'CONNECTED_(LOCAL|GLOBAL)'", retry => 20, delay => 1, fail_message => "NM didn't connect");
+        script_retry("journalctl --lines 10 -u NetworkManager | grep -E 'CONNECTED_(LOCAL|GLOBAL|SITE)'", retry => 20, delay => 1, fail_message => "NM didn't connect");
+
         # Wait until the connections are configured
         my $expected_nm_connectivity = get_var('EXPECTED_NM_CONNECTIVITY', 'full');
         if ($expected_nm_connectivity ne 'none') {
