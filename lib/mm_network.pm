@@ -7,7 +7,7 @@ use base 'Exporter';
 use Exporter;
 
 use testapi;
-use version_utils 'is_opensuse';
+use version_utils qw(is_opensuse is_sle);
 use Utils::Architectures 'is_aarch64';
 use Utils::Systemd qw(systemctl);
 use utils qw(script_retry script_output_retry);
@@ -251,11 +251,21 @@ sub restart_networking {
     my (%args) = @_;
     my $is_nm = $args{is_nm} // is_networkmanager();
     my $gw = $args{gw} // '10.0.2.2';
+    my $cdn = is_opensuse ? 'cdn.opensuse.org' : 'updates.suse.com';
 
     if ($is_nm) {
+        if (is_sle('16+')) {
+            # Harden glibc resolver against UDP conntrack races/drops over MM GRE tunnels
+            my $conn = script_output("nmcli -t -f NAME c show | grep -v '^lo\$' | head -n1", proceed_on_failure => 1);
+            if ($conn) {
+                script_run("nmcli connection modify '$conn' ipv4.dns-options 'single-request-reopen,timeout:2,attempts:5'");
+            }
+        }
+
         assert_script_run 'nmcli networking off';
         assert_script_run 'nmcli networking on';
         script_retry("journalctl --lines 10 -u NetworkManager | grep -E 'CONNECTED_(LOCAL|GLOBAL)'", retry => 20, delay => 1, fail_message => "NM didn't connect");
+
         # Wait until the connections are configured
         my $expected_nm_connectivity = get_var('EXPECTED_NM_CONNECTIVITY', 'full');
         if ($expected_nm_connectivity ne 'none') {
@@ -271,6 +281,7 @@ sub restart_networking {
                 script_run 'ip -s link show; ip a; ip r; ip neigh show';
                 die "Multimachine gateway $gw is unreachable";
             }
+            script_retry("ping -c 2 -W 3 $cdn", delay => 2, retry => 6) if is_sle('16+');
         }
     } else {
         systemctl 'restart network';
