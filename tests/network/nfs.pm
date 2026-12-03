@@ -12,9 +12,8 @@
 # Due to poo#124541, nfs_read test may fail if the setup in heavy load
 # We need to add some workaround to make sure data is writen to disk
 ######################################################
-# $diff nfs_read_write_fn_new.sh nfs_read_write_fn.sh
-#  33d32
-#  <     sync; sleep 3
+# nfs_read_write_fn.sh syncs after writing binary data and then polls until
+# the data is visible through NFS, instead of always waiting 3 seconds.
 ######################################################
 # Maintainer: QE Core <qe-core@suse.de>
 
