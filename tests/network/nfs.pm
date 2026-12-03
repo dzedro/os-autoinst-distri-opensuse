@@ -30,21 +30,20 @@ sub nfs_test {
     my @test_cases
       = qw(nfs_start_stop nfs_mount_umount nfs_read nfs_write nfs_dontwrite nfs_usermapping_rootsquash nfs_usermapping_norootsquash nfs_usermapping_allsquash);
     foreach my $test_case (@test_cases) {
+        # nfs_start_stop does not depend on the NFS version, run it only once
+        next if $test_case eq 'nfs_start_stop' && $nfs_ver ne 'nfs';
         record_info("$nfs_ver: $test_case");
+        my $start_time = time;
         assert_script_run("/usr/share/qa/qa_test_nfs/run-wrapper.sh $test_case.sh $nfs_ver", timeout => 400);
+        diag(sprintf('%s: %s took %d s', $nfs_ver, $test_case, time - $start_time));
     }
-}
-
-sub setup_env {
-    select_serial_terminal;
-    assert_script_run('wget --quiet ' . data_url('qam/nfs.tar.bz2') . ' -O /tmp/nfs.tar.bz2');
-    assert_script_run('cd /usr/share; tar -xjf /tmp/nfs.tar.bz2');
-    zypper_call('in yast2-nfs-server') if is_sle('>=15');
 }
 
 sub run {
     select_serial_terminal;
-    setup_env();
+    assert_script_run('wget --quiet ' . data_url('qam/nfs.tar.bz2') . ' -O /tmp/nfs.tar.bz2');
+    assert_script_run('cd /usr/share; tar -xjf /tmp/nfs.tar.bz2');
+    zypper_call('in yast2-nfs-server') if is_sle('>=15') && script_run('rpm -q yast2-nfs-server') != 0;
     nfs_test();    # Test nfs
     nfs_test('nfs4');    # Test nfs_v4
 }
