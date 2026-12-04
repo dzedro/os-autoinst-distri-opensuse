@@ -40,6 +40,9 @@ sub nfs_test {
 
 sub run {
     select_serial_terminal;
+    # Let the job override the export loop concurrency of the bundled scripts.
+    my $parallel = get_var('NFS_TEST_PARALLEL');
+    assert_script_run("export NFS_TEST_PARALLEL=$parallel") if $parallel && $parallel =~ /^[1-9][0-9]*$/;
     assert_script_run('wget --quiet ' . data_url('qam/nfs.tar.bz2') . ' -O /tmp/nfs.tar.bz2');
     assert_script_run('cd /usr/share; tar -xjf /tmp/nfs.tar.bz2');
     zypper_call('in yast2-nfs-server') if is_sle('>=15') && script_run('rpm -q yast2-nfs-server') != 0;
