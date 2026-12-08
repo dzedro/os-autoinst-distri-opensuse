@@ -124,6 +124,7 @@ sub run {
         my @patch_conflicts = uniq pairmap {
             map { $_ =~ /(^\s+(?!srcpackage:)(?!\S*-debug(?:source|info)\.)(?<with_ext>\S*)(\.(?!src)\S* <))|^\s+(?!srcpackage:)(?!\S*-debug(?:source|info)\.)(?<no_ext>\S*)/; $+{with_ext} // $+{no_ext} } @patchinfo[$a .. $b] } @ranges;
         print "Conflicting packages: @patch_conflicts\n";
+        record_info "Conflicting packages", "@patch_conflicts";
 
         for my $pkg (@patch_conflicts) {
             if (grep { ref($_) eq 'Regexp' ? $pkg =~ $_ : $pkg eq $_ } @conflicting_packages) {
@@ -140,8 +141,39 @@ sub run {
             @patch_conflicts = grep { !/$pkg/ } @patch_conflicts;
         }
 
-        record_info "Patch packages", "@patch_conflicts";
+        # Try installing conflicting packages from patchinfo.
+        # Packages that return exit code 104 are new (not in regular repos, only in incident repo).
+        record_info 'Preinstall', 'Try installing conflicting packages before update repo is enabled';
+        my @new_packages;
+        if (grep { /\S/ } @patch_conflicts) {
+            zypper_call("in -l --force-resolution --solver-focus Update @patch_conflicts", exitcode => [0, 102, 103, 104], log => "prepare_$patch.log", timeout => 1500, tmpfs => 1);
+            my $new_log = script_output("grep 'not found in package names' /var/tmp/prepare_$patch.log");
+            record_soft_failure "poo#1234 Preinstalled package is missing, check log prepare_${patch}." if ($new_log);
+            reboot_and_login if is_transactional && script_run("grep -Fi 'Reboot as soon as possible' /var/tmp/prepare_${patch}.log") == 0;
+            if ($new_log) {
+                while ($new_log =~ /(\S+)\s+not found in package names/gi) {
+                    push(@new_packages, $1);
+                }
+            }
+            record_info 'New packages from conflicts', "New packages (104): @new_packages" if @new_packages;
+        }
+        enable_test_repositories($repos_count);
 
+        # Patch binaries installed in preinstall
+        record_info 'Patch', "Install patch $patch";
+        zypper_call("in -l -t patch $patch", exitcode => [0, 102, 103], log => "zypper_$patch.log", timeout => 1500, tmpfs => 1);
+
+        record_info 'Reboot after patch', "system is bootable after patch $patch";
+        reboot_and_login;
+
+        # Install new packages from the incident repo.
+        if (@new_packages) {
+            record_info 'Install new packages', "Installing new packages from incident repo: @new_packages";
+            zypper_call("in -l @new_packages", exitcode => [0, 102, 103], log => "new_$patch.log", timeout => 1500, tmpfs => 1);
+            reboot_and_login;
+        }
+
+        record_info "Patch packages", "@patch_conflicts";
         disable_test_repositories($repos_count);
 
         # install conflicting packages one by one
@@ -164,27 +196,11 @@ sub run {
             }
         }
 
-        # Install released binaries present in patch
-        record_info 'Preinstall', 'Install affected packages before update repo is enabled';
-        if (grep { /\S/ } @patch_conflicts) {
-            zypper_call("--ignore-unknown in -l --force-resolution --solver-focus Update @patch_conflicts", exitcode => [0, 102, 103, 104], log => "prepare_$patch.log", timeout => 1500, tmpfs => 1);
-            record_soft_failure "poo#1234 Preinstalled package is missing, check log prepare_${patch}." if (script_run("grep 'not found in package names' /var/tmp/prepare_${patch}.log") == 0);
-            reboot_and_login if is_transactional && script_run("grep -Fi 'Reboot as soon as possible' /var/tmp/prepare_${patch}.log") == 0;
-        }
-        enable_test_repositories($repos_count);
-
-        # Patch binaries installed in preinstall
-        record_info 'Patch', "Install patch $patch";
-        zypper_call("in -l -t patch $patch", exitcode => [0, 102, 103], log => "zypper_$patch.log", timeout => 1500, tmpfs => 1);
-
         if (is_s390x) {
             # Make sure that openssh-server-config-disallow-rootlogin is not installed
             # we need ssh to reconnect to s390x system after reboot
             zypper_call("rm openssh-server-config-disallow-rootlogin", exitcode => [0, 104]);
         }
-
-        record_info 'Reboot after patch', "system is bootable after patch $patch";
-        reboot_and_login;
 
         # no need to rollback last patch
         unless ($patch eq $patches[-1]) {
