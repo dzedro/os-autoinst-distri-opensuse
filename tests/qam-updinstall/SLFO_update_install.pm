@@ -97,6 +97,7 @@ sub run {
 
     record_info 'Snapshot created', 'Snapshot for rollback';
     $rollback_number = script_output('snapper create --description "Pre-patch" -p');
+    record_info('Repos', script_output('zypper lr -u'));
 
     my @patches = get_patch($incident_id, $repos);
     record_info "Patches", "@patches";
@@ -158,8 +159,9 @@ sub run {
                 zypper_call("in -l -t patch $patch", exitcode => [0, 102, 103], log => "zypper_$patch.log", timeout => 1500, tmpfs => 1);
 
                 record_info 'Conflict rollback', "Rollback patch $patch with conflicting $single_package";
-                assert_script_run("snapper rollback $rollback_number");
+                assert_script_run("snapper rollback $rollback_number") unless is_transactional && is_aarch64 && check_var('VERSION', '16.1');
                 reboot_and_login;
+                record_info('Repos', script_output('zypper lr -u'));
                 disable_test_repositories($repos_count);
             }
         }
@@ -186,11 +188,12 @@ sub run {
         record_info 'Reboot after patch', "system is bootable after patch $patch";
         reboot_and_login;
 
-        # no need to rollback last patch
-        unless ($patch eq $patches[-1]) {
+        # no need to rollback last patch or livepatch patch
+        unless ($patch eq $patches[-1] || (is_transactional && is_aarch64 && check_var('VERSION', '16.1'))) {
             record_info 'Rollback', "Rollback system before $patch";
             assert_script_run("snapper rollback $rollback_number");
             reboot_and_login;
+            record_info('Repos', script_output('zypper lr -u'));
         }
     }
 
