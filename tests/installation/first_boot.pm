@@ -17,6 +17,7 @@ use Mojo::Base 'bootbasetest';
 use testapi;
 use Utils::Architectures;
 use x11utils qw(turn_off_plasma_tooltips update_x11_vt);
+use version_utils qw(is_sle);
 
 sub run {
     my $self = shift;
@@ -30,6 +31,11 @@ sub run {
             record_info('bootloader still visible, resending ret');
             send_key 'ret';
         }
+    }
+    if (is_sle('=16.0') && check_var('DESKTOP', 'gnome')) {
+        select_console 'root-console';
+        enter_cmd('systemctl start gdm');
+        reset_consoles;    # All this didn't happen ;)
     }
     $self->handle_grub(bootloader_time => 300, in_grub => 0) if (!is_s390x && check_var('KEEP_GRUB_TIMEOUT', '0'));
     $self->wait_boot_past_bootloader;
