@@ -38,6 +38,25 @@ sub enter_gdb_cmd {
     enter_cmd($cmd);
 }
 
+# Record information about the installed gdb and its libexpat1 dependency.
+# A gdb built against expat >= 2.9 requires XML_GetCurrentLineNumber64, which
+# older libexpat1 versions do not provide although they satisfy the unversioned
+# libexpat.so.1 dependency.
+sub log_gdb_diagnostics {
+    my @checks = (
+        ['gdb packages', 'rpm -q gdb libexpat1'],
+        ['gdb expat requires', 'rpm -q --requires gdb | grep -i expat'],
+        ['libexpat used by gdb', q{lib=$(ldd "$(command -v gdb)" | sed -n 's|.*libexpat\.so\.1 => \([^ ]*\).*|\1|p'); echo "libexpat: $lib"; readlink -f "$lib"; nm -D "$lib" | grep XML_GetCurrent}],
+        ['available libexpat1', 'zypper -n se -s libexpat1'],
+    );
+    for my $check (@checks) {
+        my ($title, $cmd) = @$check;
+        my $output = script_output($cmd, proceed_on_failure => 1, timeout => 120);
+        record_info($title, $output);
+    }
+    return;
+}
+
 sub run {
     my $test_deps = 'gcc glibc-devel gdb';
 
@@ -50,6 +69,12 @@ sub run {
     install_package("$test_deps", trup_reboot => 1);
     # disable debuginfod
     assert_script_run('unset DEBUGINFOD_URLS');
+
+    # Confirm the gdb binary is usable before starting the interactive
+    # sessions. A broken update otherwise only results in a generic
+    # "Unexpected serial output" timeout below.
+    log_gdb_diagnostics();
+    assert_script_run('gdb --version');
 
     #Test Case 1
     assert_script_run("curl -O " . data_url('gdb/test1.c'));
@@ -111,6 +136,7 @@ sub post_fail_hook {
     # gdb may still be running interactively on the serial terminal.
     # Kill it before the base class tries to switch consoles.
     script_run('pkill gdb');
+    log_gdb_diagnostics();
     $self->SUPER::post_fail_hook;
 }
 
