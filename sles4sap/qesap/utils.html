@@ -1,0 +1,88 @@
+<?xml version="1.0" ?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>lib/sles4sap/qesap/utils.pm</title>
+<meta http-equiv="content-type" content="text/html; charset=utf-8" />
+<link rel='stylesheet' href='../../style.css' />
+</head>
+
+<body>
+
+
+
+<ul id="index"><li><a href="../../index.html"><i>&lt;= Back to file list</i></a></li>
+  <li><a href="#NAME">NAME</a></li>
+  <li><a href="#COPYRIGHT">COPYRIGHT</a></li>
+  <li><a href="#AUTHORS">AUTHORS</a></li>
+  <li><a href="#DESCRIPTION">DESCRIPTION</a>
+    <ul>
+      <li><a href="#Methods">Methods</a>
+        <ul>
+          <li><a href="#qesap_is_job_finished">qesap_is_job_finished</a></li>
+          <li><a href="#qesap_get_public_cloud_tags">qesap_get_public_cloud_tags</a></li>
+        </ul>
+      </li>
+    </ul>
+  </li>
+</ul><h1>lib/sles4sap/qesap/utils.pm</h1>
+
+<h1 id="NAME">NAME</h1>
+
+<pre><code>qesap-utils lib</code></pre>
+
+<h1 id="COPYRIGHT">COPYRIGHT</h1>
+
+<pre><code>Copyright 2025 SUSE LLC
+SPDX-License-Identifier: FSFAP</code></pre>
+
+<h1 id="AUTHORS">AUTHORS</h1>
+
+<pre><code>QE SAP &lt;qe-sap@suse.de&gt;</code></pre>
+
+<h1 id="DESCRIPTION">DESCRIPTION</h1>
+
+<pre><code>Package with util qesap-deployment functions</code></pre>
+
+<h2 id="Methods">Methods</h2>
+
+<h3 id="qesap_is_job_finished">qesap_is_job_finished</h3>
+
+<pre><code>Get whether a specified job is still running or not.
+In cases of ambiguous responses, they are considered to be in `running` state.</code></pre>
+
+<dl>
+
+<dt id="JOB_ID---id-of-job-to-check"><b>JOB_ID</b> - id of job to check</dt>
+<dd>
+
+</dd>
+</dl>
+
+<h3 id="qesap_get_public_cloud_tags">qesap_get_public_cloud_tags</h3>
+
+<pre><code>my %tags = qesap_get_public_cloud_tags();</code></pre>
+
+<p>Calculate tags to match CloudCustodian needs. Return a dictionary.</p>
+
+<p><b>openqa_created_date</b> is the creation time used by the CloudCustodian cleanup policies (<code>value_type: age</code>, <code>key: tag:openqa_created_date</code>). The value is in ISO 8601 basic format with an explicit UTC designator, e.g. <code>20261110T030612Z</code>:</p>
+
+<ul>
+
+<li><p>CloudCustodian parses it with <code>dateutil</code>. A value without a timezone is read as the local time of the CloudCustodian host. A value it cannot parse is never matched, so the resource is never cleaned up.</p>
+
+</li>
+<li><p>The value uses only characters valid in tag values.</p>
+
+</li>
+<li><p>The basic format has no <code>-</code> date separators, so YAML 1.1 parsers keep it as a string. The extended format (<code>2026-11-10T03:06:12Z</code>) is converted to a date and written back with a space, which the tag validation of the deployment rejects.</p>
+
+</li>
+</ul>
+
+
+</body>
+
+</html>
+
+
