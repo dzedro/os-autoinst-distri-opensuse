@@ -2,6 +2,8 @@ name:  create-ibs-hdd-textmode
 description:    >
     Install sle16 via agama auto with ibs repo for installtest
     Maintainer: qe-core <qe-core@suse.de>
+vars:
+    EXTRABOOTPARAMS: 'systemd.unit=multi-user.target'
 schedule:
     - '{{agama}}'
     - console/system_prepare
@@ -17,7 +19,7 @@ conditional_schedule:
         BACKEND:
             qemu:
                 - yam/agama/boot_agama
-                - yam/agama/agama_auto
+                - installation/agama_reboot
                 - installation/grub_test
                 - installation/first_boot
                 - installation/network_check
