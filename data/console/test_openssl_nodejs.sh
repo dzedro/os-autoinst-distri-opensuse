@@ -65,6 +65,11 @@ test_node_version(){
   # Unpack and apply patches to source
   # Run the tests on the source using the installed binary
   pushd "/usr/src/packages/SOURCES"
+    # %prep copies %{_sourcedir}/node_modules, which only exists in an OBS
+    # build root. The source RPM ships node_modules.tar.gz instead.
+    if [ -f node_modules.tar.gz ] && [ ! -d node_modules ]; then
+      tar xf node_modules.tar.gz
+    fi
     quilt setup -v "../SPECS/nodejs$VERSION.spec"
       local ACTUAL_DIR
       ACTUAL_DIR=$(cd /usr/src/packages/SOURCES/ && find . -maxdepth 1 -type d -name "nodejs*" -print -quit)
