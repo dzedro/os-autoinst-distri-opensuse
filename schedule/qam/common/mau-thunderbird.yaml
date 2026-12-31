@@ -1,0 +1,13 @@
+---
+name: mau-thunderbird
+description: upstream thunderbird testsuite
+schedule:
+- '{{zkvm_boot}}'
+- boot/boot_to_desktop
+- console/thunderbird
+conditional_schedule:
+  zkvm_boot:
+    ARCH:
+      s390x:
+        - installation/bootloader_zkvm
+...
