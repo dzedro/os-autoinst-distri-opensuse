@@ -65,7 +65,7 @@ test_node_version(){
   # Unpack and apply patches to source
   # Run the tests on the source using the installed binary
   pushd "/usr/src/packages/SOURCES"
-    quilt setup "../SPECS/nodejs$VERSION.spec"
+    quilt setup -v "../SPECS/nodejs$VERSION.spec"
       local ACTUAL_DIR
       ACTUAL_DIR=$(cd /usr/src/packages/SOURCES/ && find . -maxdepth 1 -type d -name "nodejs*" -print -quit)
       if [[ "$OS_VERSION" == SLE_16.* ]]; then
